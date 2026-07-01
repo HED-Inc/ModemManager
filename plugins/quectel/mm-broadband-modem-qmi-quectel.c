@@ -516,6 +516,34 @@ mm_broadband_modem_qmi_quectel_init (MMBroadbandModemQmiQuectel *self)
     self->initial_eps_bearer_cid = -1;
 }
 
+/*****************************************************************************/
+/* Reset (Modem interface)
+ *
+ * Override the QMI DMS-based reset with AT+CFUN=1,1 so that Quectel NV
+ * settings (e.g. AT+QGPSCFG values) are committed before the firmware
+ * restarts. QMI DMS Set Operating Mode RESET skips that NV flush. */
+
+static gboolean
+modem_reset_finish (MMIfaceModem  *self,
+                    GAsyncResult  *res,
+                    GError       **error)
+{
+    return !!mm_base_modem_at_command_finish (MM_BASE_MODEM (self), res, error);
+}
+
+static void
+modem_reset (MMIfaceModem        *self,
+             GAsyncReadyCallback  callback,
+             gpointer             user_data)
+{
+    mm_base_modem_at_command (MM_BASE_MODEM (self),
+                              "+CFUN=1,1",
+                              20,
+                              FALSE,
+                              callback,
+                              user_data);
+}
+
 static void
 iface_modem_init (MMIfaceModem *iface)
 {
@@ -523,6 +551,8 @@ iface_modem_init (MMIfaceModem *iface)
 
     iface->setup_sim_hot_swap = mm_shared_quectel_setup_sim_hot_swap;
     iface->setup_sim_hot_swap_finish = mm_shared_quectel_setup_sim_hot_swap_finish;
+    iface->reset = modem_reset;
+    iface->reset_finish = modem_reset_finish;
 }
 
 static MMIfaceModem *
